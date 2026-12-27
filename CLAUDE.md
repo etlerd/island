@@ -23,10 +23,13 @@ site/            everything that gets published (the web root)
   visit.js       the visit log (switched off: TRACK_URL is empty)
   seagull.glb    gull model: "Seagull" by Dayvable (Sketchfab), CC BY 4.0. The credit in the help panel must stay
   *.mp3          sounds (see below)
+  fonts/         the Archivo font, hosted here since 2026-12-27 (SIL Open Font License; OFL.txt must stay with it)
   poster-wide.jpg, poster-tall.jpg   still images shown while the 3D loads, and as the fallback on slow devices
 src/
   index.src.html the readable source of the whole page: scene, menu, cards, panels. Edit this
   build.py       minifies src/index.src.html into site/index.html with esbuild
+.github/workflows/
+  pages.yml      publishes site/ to GitHub Pages on every push to main
 tracking/
   worker.js      Cloudflare Worker that turns visit reports into ntfy phone alerts
   README.md      its setup
@@ -86,14 +89,13 @@ Sounds: sea.mp3 (keep this exact file; Dave reverted a re-encode), engine.mp3, i
 
 ## Going live (remind Dave when he has a domain)
 
-Planned: GitHub Pages with his own domain. Pages serves only static files, so the alerts still need the Cloudflare Worker.
+The repository is https://github.com/etlerd/island (public). Pages publishes it at https://etlerd.github.io/island/ until he has his own domain. Pages serves only static files, so the alerts still need the Cloudflare Worker.
 1. Install the ntfy phone app and subscribe to a long, secret topic name.
 2. Create a free Cloudflare account. Under Workers & Pages, create a Worker from tracking/worker.js. In its Settings, add the secrets `NTFY_TOPIC` and `ALLOW_ORIGIN` (the site's address, with no trailing slash).
 3. Set `TRACK_URL` in site/visit.js to the Worker's address plus `/v`. Rebuild and publish.
 4. Test on his phone: tap a few things, close the tab, and check that an alert arrives.
 Also at go-live:
-- Host the Archivo font files on the site instead of loading Google Fonts (Dave agreed). That touches src/index.src.html, site/text.html and site/privacy.html. Then remove Google Fonts from the policy's list of other services and update its date.
-- Add GitHub as the site's host in privacy.html.
+- Done 2026-12-27: the Archivo font is hosted on the site, and privacy.html names GitHub as the host and no longer lists Google Fonts.
 - Re-render the still images if the look has changed (see the posters entry below).
 - On artifacts the .glb downloaded instead of loading. On normal hosting it loads fine.
 
