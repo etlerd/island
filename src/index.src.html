@@ -2096,7 +2096,8 @@ function frame(){if(halted||window.UI.isStill())return;const dt=Math.min(clock.g
 let booted=false;
 function start(d){if(booted)return;booted=true;if(d&&typeof d==='object')for(const k of ['lights','spin'])if(typeof d[k]==='boolean')state[k]=d[k];if(d&&typeof d.hour==='number'&&d.hour>=0&&d.hour<24){state.hour=d.hour;state.off=d.hour-localHour()}applyUI();setLights(state.lights,1.6);
  // compile every shader in the background before the first frame (where the browser supports it), so the page never freezes while the still image shows
- renderer.compileAsync(scene,camera).catch(()=>{}).then(frame)}
+ // aimed at the composer's buffer, where the scene is really drawn: shaders made for the screen itself differ, and the first frame would have to make them all again
+ renderer.setRenderTarget(composer.readBuffer);const ready=renderer.compileAsync(scene,camera);renderer.setRenderTarget(null);ready.catch(()=>{}).then(frame)}
 start({});
 }
 </script>
