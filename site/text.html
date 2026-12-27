@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>David T Etler · text version</title>
+<meta name="description" content="The plain text version of David T Etler's portfolio site: Creative Media and Technical Producer. Sections on The Short Coat Podcast, video and voice work, tools and systems, an about section and contact details, in a simple fast page with a link back to the 3D island.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..125,400..800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fbf6ee,#22150e);--ink:light-dark(#2a1c14,#efe3c8);--acc:light-dark(#9a4e1c,#e0a24a);--line:light-dark(#e3d3bd,#4a3426)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 'Archivo',system-ui,sans-serif;overflow-x:clip}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{background:#7a3f22;color:#f6ead6;padding:48px 20px 36px}
+.w{max-width:760px;margin:0 auto}
+h1{margin:0;font-weight:800;font-stretch:125%;font-size:clamp(34px,8vw,52px);line-height:1.05}
+header p{margin:8px 0 0;font-size:clamp(17px,3.5vw,20px);font-weight:600;font-stretch:110%;opacity:.92}
+header a{color:#f6ead6}
+.back{display:inline-block;margin-top:18px;font-weight:700}
+nav{border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--bg)}
+nav .w{display:flex;gap:18px;overflow-x:auto;padding:12px 20px}nav a{flex:none;color:var(--acc);font-weight:700;text-decoration:none;min-height:24px}
+main{padding:8px 20px 60px}
+section{padding:28px 0;border-bottom:1px solid var(--line)}
+h2{margin:0 0 8px;font-size:28px;line-height:1.1;font-weight:800;font-stretch:118%;color:var(--acc)}
+.where{margin:16px 0 0;font-size:14px;opacity:.7}
+.lead{margin:0 0 12px;font-size:19px}
+ul{margin:0;padding-left:20px;display:grid;gap:6px}
+.items{list-style:none;padding:0;margin-top:14px}.items a{color:var(--acc);font-weight:700}.items span{display:block;font-size:15px;opacity:.8}
+.cta{font-size:19px}.cta a{color:var(--acc);font-weight:700}
+.todo{margin-top:12px;border:1px dashed var(--acc);border-radius:10px;padding:8px 12px;font-size:15px;color:var(--acc)}
+footer{padding:0 20px 40px;font-size:14px;opacity:.75}
+</style>
+<header><div class="w"><h1 id="nm">David T Etler</h1><p id="rl">Creative Media &amp; Technical Producer</p><a class="back" href="index.html">Explore the 3D island</a></div></header>
+<nav aria-label="Sections"><div class="w" id="toc"></div></nav>
+<main class="w" id="main"></main>
+<footer class="w">This page holds the same content as the 3D island, for any device and any reader.</footer>
+<script src="visit.js"></script>
+<script>if(window.track)track('textPage')</script>
+<script src="content.js"></script>
+<script>
+{
+const S=window.SITE,draft=location.hash==='#draft',esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
+document.getElementById('nm').textContent=S.name;document.getElementById('rl').textContent=S.role;
+document.getElementById('toc').innerHTML=S.places.map(p=>`<a href="#${p.id}">${esc(p.short)}</a>`).join('')+(S.resume?`<a href="${esc(S.resume)}">Résumé</a>`:'');
+document.getElementById('main').innerHTML=S.places.map(p=>{const items=(p.items||[]).filter(i=>i.title);let h=`<section id="${p.id}"><h2>${esc(p.title)}</h2><p class="lead">${esc(p.lead)}</p>`;
+ if(p.facts.length)h+=`<ul>${p.facts.map(f=>`<li>${esc(f)}</li>`).join('')}</ul>`;
+ if(items.length)h+=`<ul class="items">${items.map(i=>`<li>${i.url?`<a href="${esc(i.url)}">${esc(i.title)}</a>`:`<b>${esc(i.title)}</b>`}${i.note?`<span>${esc(i.note)}</span>`:''}</li>`).join('')}</ul>`;
+ if(p.id==='bench'){if(S.email)h+=`<p class="cta"><a href="mailto:${esc(S.email)}">${esc(S.email)}</a></p>`;if(S.resume)h+=`<p class="cta"><a href="${esc(S.resume)}">Résumé (PDF)</a></p>`;if(!S.email&&!S.resume&&!draft)h+=`<p>Contact details are on the way.</p>`}
+ const missing=p.id==='bench'?!(S.email&&S.resume):!items.length;if(draft&&missing&&p.todo)h+=`<p class="todo">To add: ${esc(p.todo)}</p>`;
+ return h+`<p class="where">On the island: the ${esc(p.place.toLowerCase())}</p></section>`}).join('');
+}
+</script>
+</body>
+</html>

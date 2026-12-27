@@ -1,0 +1,15 @@
+{
+  "name": "david-etler-island",
+  "private": true,
+  "description": "Dave Etler's portfolio site: a 3D island in the sea (three.js)",
+  "scripts": {
+    "build": "node dev/py.js src/build.py src/index.src.html site/index.html",
+    "test-page": "node dev/py.js dev/make_test_page.py",
+    "serve": "node dev/py.js -m http.server 8765",
+    "smoke": "node dev/py.js dev/smoke_test.py"
+  },
+  "devDependencies": {
+    "esbuild": "^0.24.2",
+    "three": "0.170.0"
+  }
+}

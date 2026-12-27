@@ -1,0 +1,5 @@
+# Keep line endings the same on Windows, Mac and Linux, and never alter sounds, images or the gull model
+* text=auto eol=lf
+*.mp3 binary
+*.jpg binary
+*.glb binary

@@ -1,0 +1,6 @@
+node_modules/
+site/_test.html
+site/_capture.html
+dev/out/
+__pycache__/
+.DS_Store
