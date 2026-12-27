@@ -8,7 +8,7 @@ async def main():
     for name,w,h in [('wide',1200,500),('tall',630,700)]:
       pg=await b.new_page(viewport={'width':w,'height':h},device_scale_factor=2);errs=[];pg.on('pageerror',lambda e:errs.append(str(e)))
       await pg.goto('http://localhost:8765/ocean.html?h=17.5&l=1');await pg.wait_for_timeout(8000)
-      await pg.evaluate('__lvl(3)');await pg.wait_for_timeout(6000)
+      await pg.evaluate('__lvl(5)');await pg.wait_for_timeout(6000)
       await pg.add_style_tag(content='*{visibility:hidden!important} canvas{visibility:visible!important}')
       await pg.wait_for_timeout(800)
       await pg.screenshot(path=f'/home/claude/poster-{name}.png',timeout=280000)

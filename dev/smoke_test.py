@@ -19,7 +19,7 @@ ARGS = ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshade
 BASE = 'http://localhost:8765/site/'
 WAIT = 100
 GULLS = 4
-STATE = "({live: document.getElementById('app').classList.contains('live'), gulls: window.__GULLS ? __GULLS.length : null})"
+STATE = "({live: !!document.querySelector('#app.live'), gulls: window.__GULLS ? __GULLS.length : null})"
 
 async def check(b, page, q='', hooks=False):
     pg = await b.new_page(viewport={'width': 800, 'height': 500}); errs = []; glb = []; t = time.time(); s = {'live': False, 'gulls': None}
@@ -31,9 +31,10 @@ async def check(b, page, q='', hooks=False):
     pg.on('response', lambda r: errs.append(f'{r.status} {r.url}') if r.status >= 400 and not r.url.endswith('favicon.ico') else None)
     pg.on('requestfailed', lambda r: errs.append(f'{r.failure} {r.url}') if r.url.endswith(('.js', '.glb')) else None)
     pg.on('requestfinished', lambda r: glb.append(1) if r.url.endswith('seagull.glb') else None)
+    waiting = set(); pg.on('request', lambda r: waiting.add(r.url.split('/')[-1])); [pg.on(k, lambda r: waiting.discard(r.url.split('/')[-1])) for k in ('requestfinished', 'requestfailed')]
     ready = lambda: s['live'] and glb and (not hooks or s['gulls'] == GULLS)
     try:
-        await pg.goto(BASE + page + q)
+        await pg.goto(BASE + page + q, wait_until='commit')   # don't wait for the whole load here: the loop below has its own, longer limit
         while not errs and not ready() and time.time() - t < WAIT:
             await asyncio.sleep(.5); s = await pg.evaluate(STATE)
         if ready(): await asyncio.sleep(2)   # let the still image finish fading, and catch any late error
@@ -45,6 +46,7 @@ async def check(b, page, q='', hooks=False):
     if not glb: bad.append('the gull model never loaded')
     if hooks and s['gulls'] != GULLS: bad.append(f"{s['gulls'] or 0} gulls instead of {GULLS}")
     print(f"{page}: {'FAILED: ' + '; '.join(bad) if bad else 'ok, live scene up' + (f', {GULLS} gulls' if hooks else ', gull model loaded')} ({time.time() - t:.0f} s)")
+    if bad and waiting: print('   still loading:', ', '.join(sorted(waiting)))
     await pg.close(); return not bad
 
 async def browser(p):
