@@ -343,6 +343,10 @@ const R0=12,S=[0,.45,.62,.8,1],H=[3,2,1,0],N=180;
 const Rf=t=>R0*(1+.05*Math.sin(3*t+.4)+.035*Math.sin(5*t+1.7)+.02*Math.sin(9*t+.3));
 const th0=.2,thS=1.15,thK=2.3,thOak=2.75;
 const Rth0=Rf(th0),thD=thS,thL=thS+.32;   // the dock continues the line of stone steps down the terraces (a sheltered shore); beach chairs beside it
+// the terrace flights climb at the same pitch as the dock's steps (Dave's request): six steps to each 1-unit terrace, as near the dock's .155 rise
+// as whole steps allow, with the run set from the dock's own rise and run. Each flight is inset into the terrace above it (also his request):
+// a notch NHW to either side of the steps' line is cut in that terrace's ground and wall, from the wall back to notchBack
+const DSTEP={rise:.155,run:.22},TN=6,TRUN=DSTEP.run/DSTEP.rise/TN,NHW=.53,nU=[Math.cos(thS),Math.sin(thS)],notchBack=s=>s*Rf(thS)-.18-(TN-1)*TRUN;
 EXCL.push([-.1,3.9,1.55],[-2.95,.38,1.25]);for(const f of [.84,.9,.97])EXCL.push([f*Rf(thD)*Math.cos(thD),f*Rf(thD)*Math.sin(thD),.8]);
 
 // textures
@@ -365,6 +369,9 @@ function tileTex(){const c=document.createElement('canvas'),hc=document.createEl
 function seam(g,cols,rows){const n=g.attributes.normal,v=new THREE.Vector3(),w=new THREE.Vector3();for(let k=0;k<rows;k++){const i=k,j=cols*rows+k;v.fromBufferAttribute(n,i).add(w.fromBufferAttribute(n,j)).normalize();n.setXYZ(i,v.x,v.y,v.z);n.setXYZ(j,v.x,v.y,v.z)}n.needsUpdate=true}
 const stone=stoneTex();
 const stoneMat=Std({map:stone.map,side:THREE.DoubleSide,displacementMap:stone.height,displacementScale:.075,displacementBias:-.03,bumpMap:stone.height,bumpScale:3});
+// the relief pushes the stones in and out, but not along a wall's top edge (aTp 0), which stays tucked just under the turf so there is no gap to see through
+{const prevC=stoneMat.onBeforeCompile;stoneMat.onBeforeCompile=(sh,r)=>{prevC.call(stoneMat,sh,r);sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nattribute float aTp;').replace('#include <displacementmap_vertex>','transformed+=normalize(objectNormal)*mix(-.015,texture2D(displacementMap,vDisplacementMapUv).x*displacementScale+displacementBias,aTp);')};
+ stoneMat.customProgramCacheKey=()=>'stonewall'}
 // painted turf: thousands of tiny blade strokes and soft clumps, tiling every 3 units; the house yard stays bare earth
 const turfTex=(()=>{const W=512,[c,x]=texCanvas(W,W),Rr=mulberry32(31),wrap=(px,py,pad,fn)=>{for(const ox of [-W,0,W])for(const oy of [-W,0,W])if(px+ox>-pad&&px+ox<W+pad&&py+oy>-pad&&py+oy<W+pad)fn(px+ox,py+oy)};
  x.fillStyle='#d8d6c4';x.fillRect(0,0,W,W);
@@ -383,19 +390,30 @@ function tierTop(i){const s0=S[i],s1=S[i+1],h=H[i],nr=i?5:10,pos=[],col=[],idx=[
  for(let a=0;a<=N;a++){const t=a/N*Math.PI*2,R=Rf(t);for(let k=0;k<=nr;k++){const s=s0+(s1-s0)*k/nr,r=s*R,x=r*Math.cos(t),z=r*Math.sin(t);pos.push(x,h,z);uv.push(x/3,z/3);gr.push(i==0?Math.min(1,Math.max(0,(r-3.6)/.5)):1);
   const n=fbm(x*.35+7,z*.35);const c=new THREE.Color().lerpColors(cGrassA,cGrassB,n);if(n>.6)c.lerp(cOlive,.6);if(i==0&&r<3.9)c.lerpColors(cEarth,cEarth2,fbm(x*.8,z*.8));col.push(c.r,c.g,c.b)}}
  for(let a=0;a<N;a++)for(let k=0;k<nr;k++){const p=a*(nr+1)+k,q=p+nr+1;idx.push(p,q,p+1,p+1,q,q+1)}
+ if(i<3){   // cut the notch for the steps: slice each triangle that touches it along the notch's two sides and back, keeping what lies outside
+  const nb=notchBack(s1),L=v=>v[2]*nU[0]-v[0]*nU[1],D=v=>v[0]*nU[0]+v[2]*nU[1],planes=[v=>L(v)-NHW,v=>-L(v)-NHW,v=>nb-D(v)],tri=idx.splice(0),get=q=>[...pos.slice(q*3,q*3+3),...col.slice(q*3,q*3+3),...uv.slice(q*2,q*2+2),gr[q]];
+  const clip=(P,f)=>{const o=[];P.forEach((A,n)=>{const B=P[(n+1)%P.length],a=f(A),b=f(B);if(a>=0)o.push(A);if(a*b<0)o.push(A.map((v,m)=>v+(B[m]-v)*a/(a-b)))});return o};
+  for(let q=0;q<tri.length;q+=3){const T3=tri.slice(q,q+3);let P=T3.map(get);if(planes.some(f=>P.every(v=>f(v)>=0))||P.every(v=>D(v)<0)){idx.push(...T3);continue}
+   for(const f of planes){const out=clip(P,f);if(out.length>2){const n0=gr.length;out.forEach(v=>{pos.push(...v.slice(0,3));col.push(...v.slice(3,6));uv.push(v[6],v[7]);gr.push(v[8])});for(let n=1;n<out.length-1;n++)idx.push(n0,n0+n,n0+n+1)}
+    P=clip(P,v=>-f(v));if(P.length<3)break}}}
  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('color',new THREE.Float32BufferAttribute(col,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setAttribute('aG',new THREE.Float32BufferAttribute(gr,1));g.setIndex(idx);g.computeVertexNormals();
  const m=new THREE.Mesh(g,groundMat);m.receiveShadow=true;scene.add(m);occluders.push(m)}
 for(let i=0;i<4;i++)tierTop(i);
 
 // dry-stone walls
-function wall(s,y0,y1,batter){const na=Math.round(2*Math.PI*s*R0/.06),nr=Math.max(8,Math.round((y1-y0)/.06)),ring=[];let tot=0,prev=null;
- for(let a=0;a<=na;a++){const t=a/na*2*Math.PI,r=s*Rf(t),p=[r*Math.cos(t),r*Math.sin(t)];if(prev)tot+=Math.hypot(p[0]-prev[0],p[1]-prev[1]);prev=p;ring.push([t,r,tot])}
- const tl=Math.max(1,Math.round(tot/1.6)),pos=[],uv=[],idx=[];
- ring.forEach(([t,r,arc])=>{const ct=Math.cos(t),st=Math.sin(t);for(let j=0;j<=nr;j++){const f=j/nr,y=y0+(y1-y0)*f,rr=r+batter*Math.pow(1-f,1.15);pos.push(rr*ct,y,rr*st);uv.push(arc/tot*tl,(y-y0)/1.6)}});
- for(let a=0;a<na;a++)for(let j=0;j<nr;j++){const p=a*(nr+1)+j,q=p+nr+1;idx.push(p,p+1,q,p+1,q+1,q)}
- const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setIndex(idx);g.computeVertexNormals();seam(g,na,nr+1);
+// each wall is one ribbon of stone. With a notch, the ribbon turns in along one side, across the back and out again, so the corners have no gaps
+function wall(s,y0,y1,batter,notch){const na=Math.round(2*Math.PI*s*R0/.06),nr=Math.max(8,Math.round((y1-y0)/.06)),ring=[];let tot=0,prev=null,cut=false;
+ const put=(x,z,ox,oz)=>{if(prev)tot+=Math.hypot(x-prev[0],z-prev[1]);prev=[x,z];ring.push([x,z,ox,oz,tot])},at=(d,l,b)=>put(nU[0]*d-nU[1]*l,nU[1]*d+nU[0]*l,nU[0]*b,nU[1]*b);
+ for(let a=0;a<=na;a++){const t=a/na*2*Math.PI,r=s*Rf(t);
+  if(notch&&angD(t,thS)<Math.asin(NHW/r)){if(cut)continue;cut=true;const nb=notchBack(s),e=[-1,1].map(q=>Math.sqrt((s*Rf(thS+q*Math.asin(NHW/r)))**2-NHW*NHW)),n=Math.ceil((e[0]-nb)/.06),m=Math.ceil(2*NHW/.06);
+   for(let i=0;i<=n;i++)at(e[0]+(nb-e[0])*i/n,-NHW,batter*(1-i/n));for(let i=1;i<m;i++)at(nb,-NHW+2*NHW*i/m,0);for(let i=n;i>=0;i--)at(e[1]+(nb-e[1])*i/n,NHW,batter*(1-i/n));continue}
+  put(r*Math.cos(t),r*Math.sin(t),batter*Math.cos(t),batter*Math.sin(t))}
+ const tl=Math.max(1,Math.round(tot/1.6)),pos=[],uv=[],idx=[],nn=ring.length-1;
+ ring.forEach(([x,z,ox,oz,arc])=>{for(let j=0;j<=nr;j++){const f=j/nr,y=y0+(y1-y0)*f,k=Math.pow(1-f,1.15);pos.push(x+ox*k,y,z+oz*k);uv.push(arc/tot*tl,(y-y0)/1.6)}});
+ for(let a=0;a<nn;a++)for(let j=0;j<nr;j++){const p=a*(nr+1)+j,q=p+nr+1;idx.push(p,p+1,q,p+1,q+1,q)}
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setIndex(idx);g.setAttribute('aTp',new THREE.Float32BufferAttribute(ring.flatMap(()=>Array.from({length:nr+1},(_,j)=>j<nr?1:0)),1));g.computeVertexNormals();seam(g,nn,nr+1);
  const m=new THREE.Mesh(g,stoneMat);m.castShadow=m.receiveShadow=true;scene.add(m)}
-wall(.45,1.95,3,.14);wall(.62,.95,2,.14);wall(.8,-.05,1,.14);wall(1,-.7,0,.1);
+wall(.45,1.95,3,.14,1);wall(.62,.95,2,.14,1);wall(.8,-.05,1,.14,1);wall(1,-.7,0,.1);
 
 // ---------- sea, beach and sandbars ----------
 // the island now sits in the sea: a sand beach runs from the foot of the outer wall down under the water; the broken-off rocks are sandbars
@@ -865,11 +883,10 @@ function granSlab(w,h,d,x,y,z,ry){const g=new THREE.BoxGeometry(w,h,d,Math.max(3
   else{if(onX)px+=Math.sign(px)*(r2-.5)*.014;if(onZ)pz+=Math.sign(pz)*(r2-.5)*.014}  // pitched faces
   p.setXYZ(i,px,py,pz);const nx=Math.abs(n.getX(i)),ny=Math.abs(n.getY(i));uv.setXY(i,(nx>.5?pz:px)*1.6+seed,(ny>.5?pz:py)*1.6)}
  g.applyMatrix4(M(x,y,z,0,ry,0));GSL.push(g)}
-// the terrace flights climb at the same pitch as the dock's steps (Dave's request): six steps to each 1-unit terrace, as near the dock's .155 rise as
-// whole steps allow, with the run set from the dock's own rise and run. Each pair of steps shares a riser colour, which keeps the count of
-// random draws, and so every later random placement, as it was
-const DSTEP={rise:.155,run:.22},TN=6,TRUN=DSTEP.run/DSTEP.rise/TN;
-for(let j=1;j<4;j++){let col;for(let k=0;k<TN;k++){const r=S[j]*Rf(thS)+.3+(TN-1-k)*TRUN,top=H[j]+(k+1)/TN,[x,,z]=polar(thS,r-.01,0),[xn,,zn]=polar(thS,r+.01,0);if(k%2==0)col=vary(SCHIST,.04);
+// six steps to each terrace, set into its notch (see DSTEP and notchBack). Each pair of steps shares a riser colour, which keeps the count of
+// random draws, and so every later random placement, as it was. The top slab sits a hair proud, so it never flickers against the turf
+for(let j=1;j<4;j++){let col;{const b=notchBack(S[j])-.1,e=S[j]*Rf(thS)+.2,[x,,z]=polar(thS,(b+e)/2,0);box(e-b,.04,2*NHW+.2,x,H[j]-.05,z,SCHIST,-thS)}   // a stone floor under each flight, so nothing shows through beside the slabs
+ for(let k=0;k<TN;k++){const r=S[j]*Rf(thS)-.04-k*TRUN,top=H[j]+(k+1)/TN+(k==TN-1?.015:0),[x,,z]=polar(thS,r-.02,0),[xn,,zn]=polar(thS,r,0);if(k%2==0)col=vary(SCHIST,.04);
  box(.24,top-H[j]-.15,.9,x,H[j]+(top-H[j]-.15)/2,z,col,-thS);granSlab(.32,.16,1.02,xn,top-.08,zn,-thS)}}
 
 // grass tufts across every terrace, weighted by terrace area
@@ -892,7 +909,8 @@ function makeGroup(segs,lights,extra){const pts=[],wire=[];
  const wg=new THREE.BufferGeometry();wg.setAttribute('position',new THREE.Float32BufferAttribute(wire,3));scene.add(new THREE.LineSegments(wg,wireMat));
  const g={mat,lights,level:0,start:0,ph:rand()*6};groups.push(g);return g}
 // arraial canopy: eave to poles, pole to pole
-const poleT=[Math.PI/2+.95,Math.PI/2+.35,Math.PI/2-.35,Math.PI/2-.95].map(t=>{const [x,,z]=polar(t,4.3,0);box(.1,3.4,.1,x,4.7,z,WOOD);return new THREE.Vector3(x,6.38,z)});
+// (the third pole stands a little further out than the rest, between the lounge deck and the notch for the top flight of steps)
+const poleT=[[Math.PI/2+.95,4.3],[Math.PI/2+.35,4.3],[1.281,4.75],[Math.PI/2-.95,4.3]].map(([t,r])=>{const [x,,z]=polar(t,r,0);box(.1,3.4,.1,x,4.7,z,WOOD);return new THREE.Vector3(x,6.38,z)});
 const E=[-2,0,2].map(x=>new THREE.Vector3(x,5.38,-.56));
 makeGroup([[E[0],poleT[0]],[E[0],poleT[1]],[E[1],poleT[1]],[E[1],poleT[2]],[E[2],poleT[2]],[E[2],poleT[3]],[poleT[0],poleT[1]],[poleT[1],poleT[2]],[poleT[2],poleT[3]]],
  [pLight(0,5,1.2,22,10),pLight(tc[0],4.2,tc[1]+.3,8,6)]);
