@@ -338,7 +338,7 @@ const pm=new THREE.PMREMGenerator(renderer);
 const envSkyMat=skyMat.clone();envSkyMat.uniforms=skyMat.uniforms;envSkyMat.fragmentShader=skyMat.fragmentShader.replace('gl_FragColor=vec4(c,1.);','c=mix(vec3(dot(c,vec3(.299,.587,.114))),c,.6);gl_FragColor=vec4(c,1.);');
 // the sky you see below the horizon is what lies past the sea's edge: there it takes the far water's colour (the haze colour), so the
 // edge of the water never shows; the light cast from below the horizon (the version above) keeps its own colour
-skyMat.uniforms.seaC={value:scene.fog.color};skyMat.fragmentShader=skyMat.fragmentShader.replace('uniform vec3 top,','uniform vec3 seaC,top,').replace('mix(hor,low,smoothstep(0.,-.45,h))','mix(hor,mix(seaC,hor,(.02+.98*pow(1.-abs(h),5.))*night),smoothstep(0.,-.02,h))');skyMat.needsUpdate=true;
+skyMat.uniforms.seaC={value:scene.fog.color};skyMat.fragmentShader=skyMat.fragmentShader.replace('uniform vec3 top,','uniform vec3 seaC,top,').replace('mix(hor,low,smoothstep(0.,-.45,h))','mix(hor,mix(seaC,hor,(.02+.98*pow(max(1.-abs(h),0.),5.))*night),smoothstep(0.,-.02,h))');skyMat.needsUpdate=true;
 const envScene=new THREE.Scene();envScene.add(new THREE.Mesh(new THREE.SphereGeometry(500,32,16),envSkyMat));
 let envRT=pm.fromScene(envScene,0,1,1000);
 scene.environment=envRT.texture;
@@ -561,7 +561,7 @@ float rip(vec2 p){return nn(p*2.6+uT*vec2(.35,.12))*.55+nn(p*6.3-uT*vec2(.18,.4)
   // worked out here from the water's own position rather than left to the standard fog, so it can't come out differently on any device
   vec3 wp=vec3(vXZ.x,vWH,vXZ.y),ev=cameraPosition-wp;float dist=length(ev);
   float ff=smoothstep(mix(uFogNF.x,25.,uNightK),mix(uFogNF.y,115.,uNightK),dist);float ct=abs(ev.y)/max(dist,1e-3);
-  float Fg=.02+.98*pow(1.-ct,5.);gl_FragColor.rgb=mix(gl_FragColor.rgb,mix(uFogC,uHorC,Fg*uNightK),ff);}`)}}
+  float Fg=.02+.98*pow(max(1.-ct,0.),5.);gl_FragColor.rgb=mix(gl_FragColor.rgb,mix(uFogC,uHorC,Fg*uNightK),ff);}`)}}
 const seaMesh=(()=>{const NA=384,RS=[];for(let r=11;r<34;r+=r<24?.1:.2)RS.push(r);for(let r=34;r<480;r*=r<110?1.025:1.06)RS.push(r);RS.push(480);const pos=[],idx=[],nr=RS.length;
  for(let a=0;a<=NA;a++){const t=a/NA*Math.PI*2;RS.forEach(r=>pos.push(r*Math.cos(t),SEA,r*Math.sin(t)))}
  for(let a=0;a<NA;a++)for(let k=0;k<nr-1;k++){const p=a*nr+k,q=p+nr;idx.push(p,q,p+1,p+1,q,q+1)}
@@ -1790,10 +1790,12 @@ function treasureChest(){const g=new THREE.Group(),W=.78,D=.48,H=.4,R=D/2;
  const gt=(()=>{const [c,x]=texCanvas(64,64),gr=x.createRadialGradient(32,32,0,32,32,32);gr.addColorStop(0,'rgba(255,255,255,1)');gr.addColorStop(.4,'rgba(255,255,255,.35)');gr.addColorStop(1,'rgba(255,255,255,0)');x.fillStyle=gr;x.fillRect(0,0,64,64);return new THREE.CanvasTexture(c)})();
  const glowM=new THREE.MeshBasicMaterial({map:gt,color:CHEST_GLOW.clone().multiplyScalar(.7),transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,toneMapped:false});
  const glow=new THREE.Mesh(new THREE.PlaneGeometry(.7,.45).rotateX(-Math.PI/2),glowM);glow.position.y=H+.05;g.add(glow);
+ // (the max(..,0.) guards matter: with edge smoothing on, a pixel on the rim can fall just outside the shape, and a negative number to a
+ // power is an invalid colour, which some graphics chips draw as black dots: the black ring Dave saw on 2026-12-31)
  // the shaft fades toward its silhouette and its top, so it has no hard edge from any side
  const beamM=new THREE.ShaderMaterial({uniforms:{uC:{value:CHEST_GLOW.clone().multiplyScalar(.5)},opacity:{value:1}},transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,side:THREE.DoubleSide,
   vertexShader:`varying float vH,vF;void main(){vec4 mv=modelViewMatrix*vec4(position,1.);vec3 n=normalize(normalMatrix*normal);vF=abs(dot(n,normalize(-mv.xyz)));vH=uv.y;gl_Position=projectionMatrix*mv;}`,
-  fragmentShader:`uniform vec3 uC;uniform float opacity;varying float vH,vF;void main(){float a=pow(vF,3.)*pow(1.-vH,1.6)*smoothstep(0.,.12,vH);gl_FragColor=vec4(uC*a*opacity,1.);}`});
+  fragmentShader:`uniform vec3 uC;uniform float opacity;varying float vH,vF;void main(){float a=pow(max(vF,0.),3.)*pow(max(1.-vH,0.),1.6)*smoothstep(0.,.12,vH);gl_FragColor=vec4(uC*a*opacity,1.);}`});
  const beam=new THREE.Mesh(new THREE.CylinderGeometry(.5,.24,1.8,32,1,true).translate(0,.9,0),beamM);beam.position.y=H-.05;g.add(beam);
  g.traverse(m=>{if(m.isMesh&&(m.material===glowM||m.material===beamM)){m.castShadow=m.receiveShadow=false}});
  g.userData={glowM,beamM};return g}
@@ -2088,7 +2090,7 @@ varying vec3 vN,vV,vP;void main(){
  vN=normalize(transformedNormal);vV=-mvPosition.xyz;vP=position;}`,
  fragmentShader:`uniform float uT,uA,uV;varying vec3 vN,vV,vP;
  float h3(vec3 p){return fract(sin(dot(p,vec3(127.1,311.7,74.7)))*43758.5453);}
- void main(){vec3 n=normalize(vN),v=normalize(vV);float fr=pow(1.-abs(dot(n,v)),2.4);
+ void main(){vec3 n=normalize(vN),v=normalize(vV);float fr=pow(max(1.-abs(dot(n,v)),0.),2.4);
   vec3 q=vP*90.,id=floor(q),f=fract(q)-.5;float h=h3(id),st=step(.86,h)*smoothstep(.28,0.,length(f))*(.35+.65*sin(uT*(1.5+h*3.)+h*60.));
   vec3 c=vec3(.24,.66,.56)*fr*.9+vec3(1.,.66,.36)*fr*fr*fr*.9+vec3(.012,.03,.026)+vec3(1.,.95,.84)*max(st,0.)*1.1;
   c*=1.+uV*1.4;gl_FragColor=vec4(c*uA*.5,1.);}`});
