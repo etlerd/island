@@ -865,8 +865,12 @@ function granSlab(w,h,d,x,y,z,ry){const g=new THREE.BoxGeometry(w,h,d,Math.max(3
   else{if(onX)px+=Math.sign(px)*(r2-.5)*.014;if(onZ)pz+=Math.sign(pz)*(r2-.5)*.014}  // pitched faces
   p.setXYZ(i,px,py,pz);const nx=Math.abs(n.getX(i)),ny=Math.abs(n.getY(i));uv.setXY(i,(nx>.5?pz:px)*1.6+seed,(ny>.5?pz:py)*1.6)}
  g.applyMatrix4(M(x,y,z,0,ry,0));GSL.push(g)}
-for(let j=1;j<4;j++)for(let k=0;k<3;k++){const r=S[j]*Rf(thS)+.3+(2-k)*.32,top=H[j]+(k+1)/3,[x,,z]=polar(thS,r,0),[xn,,zn]=polar(thS,r+.03,0);
- box(.28,top-H[j]-.15,.9,x,H[j]+(top-H[j]-.15)/2,z,vary(SCHIST,.04),-thS);granSlab(.38,.16,1.02,xn,top-.08,zn,-thS)}
+// the terrace flights climb at the same pitch as the dock's steps (Dave's request): six steps to each 1-unit terrace, as near the dock's .155 rise as
+// whole steps allow, with the run set from the dock's own rise and run. Each pair of steps shares a riser colour, which keeps the count of
+// random draws, and so every later random placement, as it was
+const DSTEP={rise:.155,run:.22},TN=6,TRUN=DSTEP.run/DSTEP.rise/TN;
+for(let j=1;j<4;j++){let col;for(let k=0;k<TN;k++){const r=S[j]*Rf(thS)+.3+(TN-1-k)*TRUN,top=H[j]+(k+1)/TN,[x,,z]=polar(thS,r-.01,0),[xn,,zn]=polar(thS,r+.01,0);if(k%2==0)col=vary(SCHIST,.04);
+ box(.24,top-H[j]-.15,.9,x,H[j]+(top-H[j]-.15)/2,z,col,-thS);granSlab(.32,.16,1.02,xn,top-.08,zn,-thS)}}
 
 // grass tufts across every terrace, weighted by terrace area
 {const GR=['#8f8448','#a39253','#6f6d3c','#b49a5a','#7d7a42'];let placed=0,tries=0;
@@ -934,7 +938,7 @@ for(let i=0;i<56;i++)rand();// keeps every later random placement where it was
 // ---------- the dock: granite steps down the sea wall, then a timber pier across the beach and out over the water ----------
 {const U=new THREE.Vector3(Math.cos(thD),0,Math.sin(thD)),T=new THREE.Vector3(-Math.sin(thD),0,Math.cos(thD)),R0=Rf(thD),bw=bwf(thD),at=(r,tn)=>[U.x*r+T.x*tn,U.z*r+T.z*tn];
  const DK=-.62,r0=R0+.86,r1=R0+qwI*bw+5.6,PL='#8a6a46',PL2='#7a5c3c',PIL='#5a4430';
- for(let k=0;k<3;k++){const top=-(k+1)*.155,[x,z]=at(R0+.2+k*.22,0),[xs,zs]=at(R0+.19+k*.22,0);box(.2,top+.62,1.06,xs,(top-.15-.78)/2+.08,zs,vary(SCHIST,.04),-thD);granSlab(.3,.15,1.16,x,top-.075,z,-thD)}
+ for(let k=0;k<3;k++){const top=-(k+1)*DSTEP.rise,[x,z]=at(R0+.2+k*DSTEP.run,0),[xs,zs]=at(R0+.19+k*DSTEP.run,0);box(.2,top+.62,1.06,xs,(top-.15-.78)/2+.08,zs,vary(SCHIST,.04),-thD);granSlab(.3,.15,1.16,x,top-.075,z,-thD)}
  // the timber is its own mesh with a painted, weathered wood texture: boards bleached silver-grey by sun and salt over the
  // old brown, grain lines, splits along the grain, knots, rust weeping from the nails. Each piece gets its UVs laid along its
  // own long side, so the grain always runs the length of a board, beam or post, starting at a random place in the texture
