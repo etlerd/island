@@ -1569,18 +1569,33 @@ function updBird(dt){const b=BIRD.b;if(!b)return;
 function carryDog(b){const S=b.st;if(!S||!S.got||!S.dog.visible)return;b.head.getWorldPosition(_sv);_sw.set(1,0,0).applyQuaternion(b.g.quaternion);
  S.dog.position.copy(_sv).addScaledVector(_sw,.11).add(_sv.set(0,-.025,0));S.dog.quaternion.copy(b.g.quaternion).multiply(_gq2.setFromAxisAngle(_sv.set(0,1,0),Math.PI/2))}
 // the boat lies beside the end of the dock, bow out to sea, riding the swell, with mooring lines to the pilings
+const MOOR=[],MOOR_N=22,_mA=new THREE.Vector3();
 const boat=speedboat(groups[4].mat),boatBase=new THREE.Vector3();{const U=new THREE.Vector3(Math.cos(thD),0,Math.sin(thD)),T=new THREE.Vector3(-Math.sin(thD),0,Math.cos(thD)),r=Rf(thD)+qwI*bwf(thD)+3.6;
  boatBase.copy(U).multiplyScalar(r).addScaledVector(T,-1.62);boatBase.y=SEA-.12;boat.position.copy(boatBase);boat.rotation.y=-thD;scene.add(boat);boat.updateMatrixWorld(true);
- // mooring lines: rope from the bow and stern cleats on the dock side up to the dock posts, sagging between; they ride with the boat
- const pl=[U.clone().multiplyScalar(r+1.95).addScaledVector(T,-.56),U.clone().multiplyScalar(r-1.6).addScaledVector(T,-.56)],RP=Std({color:C('#d2c29c'),roughness:.95});
- [boat.userData.cleats[0],boat.userData.cleats[1]].forEach((c,i)=>{const a=c.clone().add(new THREE.Vector3(0,.035,0)),b=boat.worldToLocal(pl[i].clone().setY(-.5)),pts=[];
-  for(let k=0;k<=14;k++){const t=k/14,p=a.clone().lerp(b,t);p.y-=Math.sin(Math.PI*t)*.16;pts.push(p)}
-  const m=new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts),40,.014,6,false),RP);m.castShadow=true;boat.add(m);boat.userData.moor.push(m)})}
+ // mooring lines: two turns of rope round a piling and a loose tail, which stay put on the dock, and a line from there down to the boat's cleat.
+ // Only that line moves: moorLines() redraws it each frame between the fixed turns and wherever the cleat has got to
+ const RP=Std({color:C('#d2c29c'),roughness:.95}),RR=.014,p0=Rf(thD)+.96,back=p0+1.4*Math.round((r-1.6-p0)/1.4);
+ [[r+1.92,.089,-.33],[back,.076,-.503]].forEach(([pr,pw,y0],i)=>{const P=U.clone().multiplyScalar(pr).addScaledVector(T,-.56),c=boat.userData.cleats[i].clone().add(new THREE.Vector3(0,.035,0)),A=boat.localToWorld(c.clone()),
+   R=pw+RR*.8,d=Math.hypot(A.x-P.x,A.z-P.z),f0=Math.atan2(A.z-P.z,A.x-P.x)-Math.acos(R/d),on=(f,y,q=R)=>new THREE.Vector3(P.x+q*Math.cos(f),y,P.z+q*Math.sin(f)),pts=[];   // f0: where a line to the cleat just touches the piling, so it runs off the turns smoothly
+  const ft=Math.atan2(-T.z,-T.x),TU=2+((((f0-ft)/6.283)%1)+1)%1;for(let k=0;k<=56;k++){const t=k/56*TU;pts.push(on(f0-t*6.283,y0-t*RR*1.95))}
+  {const y=y0-TU*RR*1.95;pts.push(on(ft-.3,y-.03,R+.006),on(ft-.42,y-.1,R+.01),on(ft-.4,y-.18,R+.004),on(ft-.34,y-.25,R+.012))}   // the tail hangs down the side facing the boat
+  // the stern turns sit low, right on the boards, so that line first runs out over the boards' ends and only then drops to the boat
+  const B0=on(f0,y0);if(i){const dx=A.x-B0.x,dz=A.z-B0.z,k=(-.63-(B0.x*T.x+B0.z*T.z))/(dx*T.x+dz*T.z);B0.x+=dx*k;B0.z+=dz*k;B0.y=-.574;pts.unshift(B0.clone())}
+  const m=new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts),150,RR,7,false),RP);m.castShadow=m.receiveShadow=true;scene.add(m);
+  const g=new THREE.BufferGeometry(),n=MOOR_N+1,idx=[];for(const k of ['position','normal'])g.setAttribute(k,new THREE.BufferAttribute(new Float32Array(n*6*3),3).setUsage(THREE.DynamicDrawUsage));
+  for(let k=0;k<MOOR_N;k++)for(let j=0;j<6;j++){const e=k*6+j,h=k*6+(j+1)%6;idx.push(e,h,e+6,h,h+6,e+6)}g.setIndex(idx);
+  const l=new THREE.Mesh(g,RP);l.castShadow=l.receiveShadow=true;l.frustumCulled=false;scene.add(l);boat.userData.moor.push(l);MOOR.push({l,c,B:B0,len:A.distanceTo(B0)*1.05,r:RR})})}
+// the rope keeps its length, so it hangs slacker when the boat rises toward the dock and pulls nearly straight when it drops
+function moorLines(){boat.updateMatrixWorld();for(const {l,c,B,len,r} of MOOR){const A=boat.localToWorld(_mA.copy(c)),dx=A.x-B.x,dy=A.y-B.y,dz=A.z-B.z,d=Math.hypot(dx,dy,dz),h=Math.hypot(dx,dz)||1,sag=Math.sqrt(Math.max(.0004,.375*d*(len-d))),sx=-dz/h,sz=dx/h,
+  p=l.geometry.attributes.position,n=l.geometry.attributes.normal;
+ for(let k=0,q=0;k<=MOOR_N;k++){const t=k/MOOR_N,x=B.x+dx*t,y=B.y+dy*t-4*sag*t*(1-t),z=B.z+dz*t,ty=dy-4*sag*(1-2*t),L=Math.hypot(h,ty),ux=-dx/h*ty/L,uy=h/L,uz=-dz/h*ty/L;   // s: level, across the rope; u: across it, in its own upright plane
+  for(let j=0;j<6;j++,q++){const a=j/6*6.283,ca=Math.cos(a),sa=Math.sin(a),nx=sx*ca+ux*sa,ny=uy*sa,nz=sz*ca+uz*sa;n.setXYZ(q,nx,ny,nz);p.setXYZ(q,x+nx*r,y+ny*r,z+nz*r)}}
+ p.needsUpdate=n.needsUpdate=true}}
 const FLT={y:SEA-.12,p:0,r:0};
 function floatBoat(x,z,h,t,dt){const c=Math.cos(h),s=Math.sin(h),L=1.6,Wd=.6,uT=seaU.uT.value,hb=seaH(x+c*L,z+s*L,uT),ha=seaH(x-c*L,z-s*L,uT),hS=seaH(x-s*Wd,z+c*Wd,uT),hP=seaH(x+s*Wd,z-c*Wd,uT);
  const k=Math.min(1,dt*3.5),y=(hb+ha+hS+hP)/4-.12,p=Math.atan2(hb-ha,2*L),r=-Math.atan2(hS-hP,2*Wd);FLT.y+=(y-FLT.y)*k;FLT.p+=(p-FLT.p)*k;FLT.r+=(r-FLT.r)*k;return FLT}
 let _bobT=null;
-function boatBob(t){const dt=_bobT===null?1:Math.min(.1,t-_bobT);_bobT=t;const f=floatBoat(boatBase.x,boatBase.z,thD,t,dt);boat.position.set(boatBase.x,f.y,boatBase.z);boat.rotation.set(f.r,-thD,f.p)}
+function boatBob(t){const dt=_bobT===null?1:Math.min(.1,t-_bobT);_bobT=t;const f=floatBoat(boatBase.x,boatBase.z,thD,t,dt);boat.position.set(boatBase.x,f.y,boatBase.z);boat.rotation.set(f.r,-thD,f.p);moorLines()}
 // ---------- boat ride: tap the sparkling speedboat to take the helm, first person ----------
 // The boat casts off (fenders in, lines off), the view drops into the driver's seat, and you steer round the island and the sandbars.
 // Steer with the arrow buttons (or A/D, ←/→), change speed with the middle button (or W/S, ↑/↓); drag to look around.
